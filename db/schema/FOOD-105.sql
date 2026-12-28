@@ -2,62 +2,49 @@ create or replace function fongelina_food.rating_change()
 returns trigger
 language plpgsql
 as $$
+declare
+    v_old_type fongelina_food.review_entity_type;
+    v_old_id uuid;
+    v_new_type fongelina_food.review_entity_type;
+    v_new_id uuid;
+    r record;
 begin
-    if tg_op = 'DELETE' or tg_op = 'UPDATE' then
+    if tg_op in ('UPDATE', 'DELETE') then
+        v_old_type := old.entity_type;
+        v_old_id := old.entity_id;
+    end if;
+    if tg_op in ('INSERT', 'UPDATE') then
+        v_new_type := new.entity_type;
+        v_new_id := new.entity_id;
+    end if;
 
-        if old.entity_type = 'блюдо' then
+    for r in
+        select distinct t, i
+        from (values (v_old_type, v_old_id), (v_new_type, v_new_id)) as x(t, i)
+        where t is not null
+    loop
+        if r.t = 'блюдо' then
             update fongelina_food.product
             set rating = (
                 select avg(rating)
                 from fongelina_food.review
                 where entity_type = 'блюдо'
-                  and entity_id = old.entity_id
+                  and entity_id = r.i
             )
-            where product_id = old.entity_id;
-
-        elsif old.entity_type = 'ресторан' then
+            where product_id = r.i;
+        elsif r.t = 'ресторан' then
             update fongelina_food.restaurant
             set rating = (
                 select avg(rating)
                 from fongelina_food.review
                 where entity_type = 'ресторан'
-                  and entity_id = old.entity_id
+                  and entity_id = r.i
             )
-            where restaurant_id = old.entity_id;
+            where restaurant_id = r.i;
         end if;
+    end loop;
 
-    end if;
-
-    if tg_op = 'INSERT' or tg_op = 'UPDATE' then
-
-        if new.entity_type = 'блюдо' then
-            update fongelina_food.product
-            set rating = (
-                select avg(rating)
-                from fongelina_food.review
-                where entity_type = 'блюдо'
-                  and entity_id = new.entity_id
-            )
-            where product_id = new.entity_id;
-
-        elsif new.entity_type = 'ресторан' then
-            update fongelina_food.restaurant
-            set rating = (
-                select avg(rating)
-                from fongelina_food.review
-                where entity_type = 'ресторан'
-                  and entity_id = new.entity_id
-            )
-            where restaurant_id = new.entity_id;
-        end if;
-
-    end if;
-
-    if tg_op = 'DELETE' then
-        return old;
-    end if;
-
-    return new;
+    return null;
 end;
 $$;
 
