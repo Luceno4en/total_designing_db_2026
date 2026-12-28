@@ -35,6 +35,11 @@ declare
     v_product_ids uuid[] := array[]::uuid[];
     v_product_restaurant_ids uuid[] := array[]::uuid[];
 
+    v_hire_date date;
+    v_dismissal_date date;
+    v_work_start time;
+    v_work_end time;
+
 begin
     if p_value <= 0 then
         raise exception 'значение должно быть больше нуля';
@@ -85,9 +90,21 @@ begin
         )
         returning client_id into v_client_id;
         v_client_ids := array_append(v_client_ids, v_client_id);
-    end loop;
+    end loop; 
 
     for i in 1..p_value loop
+        v_courier_status := (enum_range(null::courier_status))[1 + floor(random() * cardinality(enum_range(null::courier_status)))::int];
+        if i = 1 and v_courier_status = 'уволен' then
+            v_courier_status := 'свободен';
+        end if;
+
+        v_hire_date := current_date - (30 + floor(random() * 1000))::int;
+        if v_courier_status = 'уволен' then
+            v_dismissal_date := v_hire_date + floor(random() * (current_date - v_hire_date + 1))::int;
+        else
+            v_dismissal_date := null;
+        end if;
+
         insert into courier (
             last_name,
             first_name,
@@ -99,14 +116,16 @@ begin
             coefficient
         )
         values (
-            'иванов_' || i,
-            'иван_' || i,
-            'иванович',
-            floor(random() * 900000000000 + 100000000000)::bigint::text,
+            left(repeat(substring('абвгдеёжзийклмнопрстуфхцчшщъыьэюя', 1, 1 + floor(random() * 33)::int), 1 + floor(random() * 5)::int), 1 + floor(random() * 50)::int),
+            left(repeat(substring('абвгдеёжзийклмнопрстуфхцчшщъыьэюя', 1, 1 + floor(random() * 33)::int), 1 + floor(random() * 5)::int), 1 + floor(random() * 50)::int),
+            case when random() < 0.3 then null
+                 else left(repeat(substring('абвгдеёжзийклмнопрстуфхцчшщъыьэюя', 1, 1 + floor(random() * 33)::int), 1 + floor(random() * 5)::int), 1 + floor(random() * 50)::int)
+            end,
+            '+7' || lpad(floor(random() * 10000000000)::bigint::text, 10, '0'),
             v_courier_status,
-            current_date - interval '1 year',
-            null,
-            0.1
+            v_hire_date,
+            v_dismissal_date,
+            round((0.1 + random() * 0.4)::numeric, 1)
         )
         returning courier_id into v_courier_id;
         v_courier_ids := array_append(v_courier_ids, v_courier_id);
@@ -130,11 +149,15 @@ begin
             apartment_office
         )
         values (
-            'улица ресторанов',
-            i::text,
-            null
+            left(repeat(substring('абвгдеёжзийклмнопрстуфхцчшщъыьэюя', 1, 1 + floor(random() * 33)::int), 1 + floor(random() * 5)::int), 1 + floor(random() * 100)::int),
+            left(floor(random() * 10000000000)::bigint::text, 1 + floor(random() * 10)::int),
+            case when random() < 0.4 then null else (1 + floor(random() * 500)::int)::text end
         )
         returning address_id into v_address_id;
+
+        v_restaurant_status := (enum_range(null::restaurant_status))[1 + floor(random() * cardinality(enum_range(null::restaurant_status)))::int];
+        v_work_start := make_time(6 + floor(random() * 6)::int, (floor(random() * 4) * 15)::int, 0);
+        v_work_end := make_time(18 + floor(random() * 6)::int, (floor(random() * 4) * 15)::int, 0);
 
         insert into restaurant (
             restaurant_name,
@@ -142,17 +165,21 @@ begin
             description,
             work_start,
             work_end,
-            company_details,
+            inn,
+            ogrn,
+            settlement_account,
             rating,
             status
         )
         values (
-            'ресторан_' || i,
+            left(repeat(substring('абвгдеёжзийклмнопрстуфхцчшщъыьэюя', 1, 1 + floor(random() * 33)::int), 1 + floor(random() * 5)::int), 1 + floor(random() * 100)::int),
             v_address_id,
-            'тестовое описание ресторана',
-            '09:00',
-            '22:00',
-            'тестовые юридические реквизиты',
+            repeat(md5(random()::text), 1 + floor(random() * 5)::int),
+            v_work_start,
+            v_work_end,
+            floor(random() * 900000000000 + 100000000000)::bigint::text,
+            floor(random() * 9000000000000 + 1000000000000)::bigint::text,
+            floor(random() * 9000000000 + 1000000000)::bigint::text || floor(random() * 9000000000 + 1000000000)::bigint::text,
             null,
             v_restaurant_status
         )
