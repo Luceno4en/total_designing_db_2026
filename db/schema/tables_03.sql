@@ -46,7 +46,9 @@ create table restaurant (
     description text not null,
     work_start time not null,
     work_end time not null,
-    company_details text not null,
+    inn varchar(12) not null,
+    ogrn varchar(15) not null,
+    settlement_account varchar(20) not null,
     rating numeric(3,2) check (rating between 0 and 5),
     status restaurant_status not null,
     check (work_end > work_start)
